@@ -151,6 +151,9 @@ export class Game {
   _updatePlaying(dt) {
     if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.bannerTimer > 0) this.bannerTimer -= dt;
+    // Sync the reticle spot into the FX layer before anything spawns a
+    // popup: the fan-out keeps every popup clear of the reticle.
+    this.fx.setCursor(this.input.mouseX, this.input.mouseY, this.input.mouseSeen);
     const slow = this.slowTimer > 0 ? CHAIN.slowFactor : 1;
     this.field.update(dt, slow);
     this.chain.update(dt, this);

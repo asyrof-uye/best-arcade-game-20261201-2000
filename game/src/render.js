@@ -6,6 +6,7 @@
 // brightest stars twinkle live (was: 130 arcs with a sin each, every frame).
 
 import { ARENA, CHAIN, HUD, ORBS } from './config.js';
+import { POPUP_HOLD } from './particles.js';
 import { makeRng } from './random.js';
 
 // ---- pre-rendered glow sprites, one per orb type ----
@@ -248,15 +249,19 @@ function drawParticles(ctx, g) {
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
-  ctx.font = `bold 15px ${HUD.font}`;
+  ctx.font = `bold 17px ${HUD.font}`;
   for (const p of g.fx.popups) {
-    const a = 1 - p.t / p.dur;
+    // Full opacity for the hold, then a short fade: a popup caught
+    // mid-life (a staged shot, a slow chain) must still read at a glance.
+    const a = p.t < POPUP_HOLD ? 1 : Math.max(0, (p.dur - p.t) / (p.dur - POPUP_HOLD));
     ctx.globalAlpha = a;
-    // Dark outline first so a number reads over rings and bright orbs.
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(3,5,16,0.85)';
+    // Near-white fill, thick dark outline: readable over rings, orbs and
+    // the dark field at any alpha the hold allows. The orb colour no
+    // longer tints the number — cyan on dark blue was the unreadable part.
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(3,5,16,0.9)';
     ctx.strokeText(p.text, p.x, p.y);
-    ctx.fillStyle = p.color;
+    ctx.fillStyle = '#ffffff';
     ctx.fillText(p.text, p.x, p.y);
   }
   ctx.globalAlpha = 1;
@@ -362,9 +367,10 @@ function drawCursor(ctx, g) {
   ctx.stroke();
 }
 
-// A small pill in the dedicated zone under the quota bar (y ~98-128).
+// A small pill in the dedicated zone under the quota bar (y ~106-136).
 // Banners and announcements live here, never over the playfield centre:
 // the player can act while they show, so they must not cover the action.
+// The zone sits 18px below the quota label so the pill never crowds it.
 function drawPill(ctx, cx, y, text, color, alpha, frac = null) {
   ctx.globalAlpha = alpha;
   ctx.font = `bold 16px ${HUD.font}`;
@@ -395,9 +401,9 @@ function drawBanner(ctx, g) {
   if (g.fx.announceTimer > 0) {
     const a = Math.min(1, g.fx.announceTimer / 0.3);
     if (g.fx.announceKind === 'frost') {
-      drawPill(ctx, ARENA.width / 2, 113, 'SLOW-MO', '#7dc4ff', a, g.slowTimer / CHAIN.slowDuration);
+      drawPill(ctx, ARENA.width / 2, 121, 'SLOW-MO', '#7dc4ff', a, g.slowTimer / CHAIN.slowDuration);
     } else {
-      drawPill(ctx, ARENA.width / 2, 113, g.fx.announceText, '#ffc23d', a);
+      drawPill(ctx, ARENA.width / 2, 121, g.fx.announceText, '#ffc23d', a);
     }
     return;
   }
@@ -406,7 +412,7 @@ function drawBanner(ctx, g) {
       // Wave start: the player can detonate immediately, so this goes in
       // the pill, not over the centre of the field.
       const a = Math.min(1, g.bannerTimer / 0.3);
-      drawPill(ctx, ARENA.width / 2, 113, `${g.bannerTitle}  ·  ${g.bannerSub}`, '#35e0ff', a);
+      drawPill(ctx, ARENA.width / 2, 121, `${g.bannerTitle}  ·  ${g.bannerSub}`, '#35e0ff', a);
       return;
     }
     // Wave clear / quota missed: play is paused between waves, so the
