@@ -60,7 +60,7 @@ export class ChainReactor {
     const anyPrimed = g.field.orbs.some((o) => o.state === 'primed');
     if (this.chainActive && this.blasts.length === 0 && !anyPrimed) {
       this.chainActive = false;
-      if (g.chainLength >= 8) g.fx.announce(`CHAIN x${g.chainLength}!`);
+      if (g.chainLength >= 8) g.fx.announce(`CHAIN ×${g.chainLength}`, 'chain');
       g.chainLength = 0;
     }
   }
@@ -95,14 +95,14 @@ export class ChainReactor {
     g.destroyed += 1;
     const color = ORBS.colors[o.type];
     g.fx.burst(o.x, o.y, color, o.type === 'gold' ? 18 : 12);
-    g.fx.popup(o.x, o.y, `+${points}`, color);
+    g.fx.popup(o.x, o.y, `+${points}`, color, points);
     g.fx.ring(o.x, o.y, ORBS.blastRadius[o.type], color);
     g.sounds.chainPop(g.chainLength);
     if (o.type === 'gold') g.sounds.gold();
     if (o.type === 'frost') {
       g.slowTimer = CHAIN.slowDuration;
       g.sounds.frost();
-      g.fx.announce('SLOW-MO!');
+      g.fx.announce('SLOW-MO', 'frost');
     }
     this.blasts.push({
       x: o.x, y: o.y, r: 0, maxR: ORBS.blastRadius[o.type], t: 0, dur: 0.4,

@@ -45,6 +45,7 @@ export function stageShot(g, name, stepFn) {
   g.lives = 3;
   g.slowTimer = 0;
   g.bannerTimer = 0;
+  g.coverTitle = false; // only the cover shot carries the name caption
 
   if (name === 'start') {
     g.state = 'title';
@@ -79,6 +80,7 @@ export function stageShot(g, name, stepFn) {
     g.destroyed = 14;
     g.charges = 2;
     g.maxCharges = 3;
+    g.coverTitle = true; // the cover carries the name + countable systems
     g.field.spawnWave(3);
     const at = densestPoint(g.field);
     g.input.mouseX = at.x;

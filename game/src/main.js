@@ -2,6 +2,13 @@
 // One rule in ten seconds: click an orb, chain the blast, clear the quota.
 // States: title -> play -> (paused) -> gameover, with a short breather
 // between waves. Nothing here draws; render.js owns every pixel.
+//
+// Countable systems (all visible in play, all in the cover caption):
+//   3 orb types — core (10 pts), gold (30 pts, x3), frost (slow-mo 3s),
+//     void (swallows chains; only a direct hit clears it)
+//   3 charges per wave (+1 for a one-shot clear, max 5)
+//   quota per wave (half the field) · chain multiplier up to x5
+//   one-shot wave clear +250 · escalating waves (more orbs, voids from wave 3)
 
 import { ARENA, CHAIN, LIVES, SCORE, WAVES } from './config.js';
 import { SoundBank } from './audio.js';
@@ -27,6 +34,8 @@ export class Game {
     this.time = 0;
     this.frozen = false; // staged screenshots hold still
     this.staging = false; // true while a shot is being built
+    this.coverTitle = false; // staged cover shot only: name + systems caption
+    this.bannerZone = 'center'; // 'pill' for wave-start, 'center' between waves
     this.best = 0;
     this.resetRun();
     this.field.spawnWave(1);
@@ -68,6 +77,7 @@ export class Game {
     this.betweenTimer = 0;
     this.betweenAction = null;
     this.overReason = '';
+    this.bannerZone = 'center';
     this.fx.clear();
     this.chain.blasts = [];
     this.chain.chainActive = false;
@@ -91,7 +101,15 @@ export class Game {
     this.maxCharges = this.charges;
     this.bannerTitle = `WAVE ${n}`;
     this.bannerSub = `QUOTA ${this.quota} ORBS · ${this.charges} CHARGES`;
+    this.bannerZone = 'pill'; // play is live at once: the pill, not the centre
     this.bannerTimer = 1.6;
+    this._status(`Wave ${n}: clear ${this.quota} orbs with ${this.charges} charges. Score ${this.score}.`);
+  }
+
+  // The screen-reader status line (index.html #status): state changes only.
+  _status(text) {
+    const el = document.getElementById('status');
+    if (el) el.textContent = text;
   }
 
   detonateAt(x, y) {
@@ -163,7 +181,9 @@ export class Game {
       this.sounds.waveClear();
       this.bannerTitle = 'WAVE CLEAR!';
       this.bannerSub = `+${bonus} BONUS${extra}`;
+      this.bannerZone = 'center'; // play is paused between waves: centre is safe
       this.bannerTimer = 1.4;
+      this._status(`Wave ${this.wave} cleared. Score ${this.score}.`);
       this.betweenTimer = 1.5;
       this.betweenAction = 'next';
       return;
@@ -175,8 +195,10 @@ export class Game {
         this._gameOver(`QUOTA MISSED — WAVE ${this.wave}`);
       } else {
         this.bannerTitle = 'QUOTA MISSED';
-        this.bannerSub = `${this.destroyed}/${this.quota} ORBS · 1 LIFE LOST`;
+        this.bannerSub = `${Math.min(this.destroyed, this.quota)}/${this.quota} ORBS · 1 LIFE LOST`;
+        this.bannerZone = 'center';
         this.bannerTimer = 1.4;
+        this._status(`Quota missed on wave ${this.wave}. ${this.lives} lives left.`);
         this.betweenTimer = 1.5;
         this.betweenAction = 'retry';
       }
@@ -188,6 +210,7 @@ export class Game {
     this.overReason = reason;
     this.best = Math.max(this.best, this.score);
     this.sounds.gameOver();
+    this._status(`Game over: ${reason}. Final score ${this.score}. Best ${this.best}.`);
   }
 
   _resize() {
