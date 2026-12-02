@@ -111,4 +111,25 @@ export class OrbField {
     }
     return out;
   }
+
+  // The orb with the most neighbours inside `radius`: the best place to
+  // detonate, and the orb the wave-1 tutorial points at.
+  densestPoint(radius) {
+    let best = null;
+    let bestCount = -1;
+    for (const o of this.alive) {
+      let count = 0;
+      for (const p of this.alive) {
+        if (p === o) continue;
+        const dx = p.x - o.x;
+        const dy = p.y - o.y;
+        if (dx * dx + dy * dy < radius * radius) count++;
+      }
+      if (count > bestCount) {
+        bestCount = count;
+        best = o;
+      }
+    }
+    return best;
+  }
 }

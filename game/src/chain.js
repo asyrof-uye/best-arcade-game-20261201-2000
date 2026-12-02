@@ -17,6 +17,31 @@ export class ChainReactor {
     return true;
   }
 
+  // What a detonation at (x, y) would catch, before the player commits:
+  // the orbs inside the player's blast radius, then everything the chain
+  // would reach from them. Pure prediction — no state changes. A void
+  // hit by the player's own blast is destroyed outright; a chain blast
+  // dies on a void, so voids never appear in the second ring.
+  preview(x, y, g) {
+    const first = g.field.inRadius(x, y, CHAIN.playerRadius).filter((o) => o.state === 'idle');
+    const caught = new Set(first);
+    const rest = [];
+    let frontier = first.filter((o) => o.type !== 'void');
+    while (frontier.length > 0) {
+      const next = [];
+      for (const o of frontier) {
+        for (const p of g.field.inRadius(o.x, o.y, ORBS.blastRadius[o.type])) {
+          if (p.state !== 'idle' || p.type === 'void' || caught.has(p)) continue;
+          caught.add(p);
+          rest.push(p);
+          next.push(p);
+        }
+      }
+      frontier = next;
+    }
+    return { first, rest };
+  }
+
   // A blast is finished when its ring has fully expanded and faded.
   update(dt, g) {
     const slow = g.slowTimer > 0 ? 1.6 : 1; // slow-mo stretches the ripple

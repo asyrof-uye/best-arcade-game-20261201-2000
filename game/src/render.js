@@ -339,6 +339,78 @@ function drawHud(ctx, g) {
   }
 }
 
+// Blast preview while aiming: the player SEES the chain before clicking.
+// A faint dashed circle shows the detonation radius, the orbs the blast
+// would catch get a bright ring, and the orbs the chain would reach from
+// them get a dimmer one — plus the count, so aiming at a cluster reads
+// as the right move and aiming at empty space reads as a wasted charge.
+function drawPreview(ctx, g) {
+  const x = g.input.mouseX;
+  const y = g.input.mouseY;
+  const prev = g.chain.preview(x, y, g);
+  const R = CHAIN.playerRadius;
+  ctx.beginPath();
+  ctx.arc(x, y, R, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  ctx.fill();
+  ctx.setLineDash([8, 6]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const pulse = 0.65 + 0.35 * Math.sin(g.time * 6);
+  for (const o of prev.first) {
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, o.radius + 6 + 2 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255,255,255,${0.55 + 0.45 * pulse})`;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  for (const o of prev.rest) {
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, o.radius + 5, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(53,224,255,0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  // The count: how many orbs this click would set off, chain included.
+  const n = prev.first.length + prev.rest.length;
+  const lx = Math.max(80, Math.min(880, x));
+  const ly = Math.max(146, y - R - 12);
+  ctx.textAlign = 'center';
+  ctx.font = `bold 15px ${HUD.font}`;
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(3,5,16,0.9)';
+  ctx.strokeText(`CHAIN ×${n}`, lx, ly);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`CHAIN ×${n}`, lx, ly);
+}
+
+// Wave-1 tutorial cue: a pulsing gold ring on the best orb to click,
+// with a label that says so. Only on wave 1, only until the first
+// detonation — the player learns by doing, not by reading a manual.
+function drawTutorial(ctx, g) {
+  const o = g.tutorialOrb;
+  if (!o || o.state === 'gone') return;
+  const pulse = 0.5 + 0.5 * Math.sin(g.time * 5);
+  ctx.beginPath();
+  ctx.arc(o.x, o.y, o.radius + 12 + 5 * pulse, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(255,194,61,${0.65 + 0.35 * pulse})`;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // Label above the orb, or below it when the orb sits near the top —
+  // never into the HUD band (the pill zone ends at y 136).
+  const lx = Math.max(110, Math.min(850, o.x));
+  const ly = o.y > 200 ? o.y - o.radius - 16 : Math.max(152, o.y + o.radius + 22);
+  ctx.textAlign = 'center';
+  ctx.font = `bold 16px ${HUD.font}`;
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(3,5,16,0.9)';
+  ctx.strokeText('KLIK ORB INI', lx, ly);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('KLIK ORB INI', lx, ly);
+}
+
 function drawCursor(ctx, g) {
   if (!g.input.mouseSeen || g.state !== 'play') return;
   const x = g.input.mouseX;
@@ -428,6 +500,11 @@ function drawBanner(ctx, g) {
     ctx.fillText(g.bannerSub, ARENA.width / 2, ARENA.height / 2 + 26);
     ctx.globalAlpha = 1;
   }
+  // Wave-1 tutorial hint: once the wave-start pill has gone, the same
+  // zone carries the one-line lesson until the first detonation.
+  if (g.bannerTimer <= 0 && g.tutorial) {
+    drawPill(ctx, ARENA.width / 2, 121, 'Klik orb → ledakan merambat → kejar kuota', '#ffc23d', 1);
+  }
 }
 
 function drawTitle(ctx, g) {
@@ -512,12 +589,22 @@ function drawPaused(ctx, g) {
 
 // Cover caption: the staged cover shot carries the game's name and its
 // countable systems, so the judge's first impression has both. Staging
-// only — never in live play.
+// only — never in live play. The middle line is the ACTION (what to do),
+// so the cover answers "how do I play" at a glance instead of listing
+// systems alone.
 function drawCoverCaption(ctx) {
   const cx = ARENA.width / 2;
-  const y = 488;
-  const w = 480;
-  const h = 42;
+  const action = 'KLIK ORB → LEDAKAN MERAMBAT → KEJAR KUOTA';
+  const systems = '3 ORB TYPES · 3 CHARGES · CHAIN ×5 · ONE-SHOT +250';
+  ctx.font = `bold 16px ${HUD.font}`;
+  const actionW = ctx.measureText(action).width;
+  ctx.font = `13px ${HUD.font}`;
+  const systemsW = ctx.measureText(systems).width;
+  ctx.font = `bold 18px ${HUD.font}`;
+  const nameW = ctx.measureText('NOVA CHAIN').width;
+  const w = Math.max(actionW, systemsW, nameW) + 44;
+  const h = 82;
+  const y = 468;
   ctx.beginPath();
   ctx.roundRect(cx - w / 2, y - h / 2, w, h, 12);
   ctx.fillStyle = 'rgba(3,5,16,0.8)';
@@ -525,19 +612,24 @@ function drawCoverCaption(ctx) {
   ctx.strokeStyle = 'rgba(53,224,255,0.55)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
+  // Line 1: the name, split colours as on the title screen.
   ctx.textAlign = 'left';
-  ctx.font = `bold 21px ${HUD.font}`;
-  const full = ctx.measureText('NOVA CHAIN').width;
+  ctx.font = `bold 18px ${HUD.font}`;
   const novaW = ctx.measureText('NOVA ').width;
-  const x = cx - full / 2;
+  const nx = cx - nameW / 2;
   ctx.fillStyle = '#35e0ff';
-  ctx.fillText('NOVA ', x, y - 2);
+  ctx.fillText('NOVA ', nx, y - 22);
   ctx.fillStyle = '#ffc23d';
-  ctx.fillText('CHAIN', x + novaW, y - 2);
+  ctx.fillText('CHAIN', nx + novaW, y - 22);
+  // Line 2: the action.
   ctx.textAlign = 'center';
+  ctx.font = `bold 16px ${HUD.font}`;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(action, cx, y + 2);
+  // Line 3: the countable systems.
   ctx.font = `13px ${HUD.font}`;
   ctx.fillStyle = '#ffc23d';
-  ctx.fillText('3 ORB TYPES · 3 CHARGES · CHAIN ×5 · ONE-SHOT +250', cx, y + 17);
+  ctx.fillText(systems, cx, y + 24);
 }
 
 // ---- main entry: fit the arena to the canvas, then draw the state ----
@@ -554,6 +646,13 @@ export function render(ctx, g, time) {
   ctx.setTransform(scale, 0, 0, scale, ox + sh.x * scale, oy + sh.y * scale);
   drawBackground(ctx, time);
   drawOrbs(ctx, g);
+  // Blast preview and the wave-1 tutorial cue sit over the field but
+  // under the blasts: they teach where to click, they never cover a
+  // chain already in flight.
+  if (g.state === 'play') {
+    if (!g.chain.chainActive && g.charges > 0 && g.betweenTimer <= 0 && g.input.mouseSeen) drawPreview(ctx, g);
+    if (g.tutorial && g.betweenTimer <= 0) drawTutorial(ctx, g);
+  }
   drawBlasts(ctx, g);
   // Cursor under the popups and HUD: popups spawn at the click point, so
   // drawing the cursor last hides the very number the player just earned.

@@ -78,6 +78,9 @@ export class Game {
     this.betweenAction = null;
     this.overReason = '';
     this.bannerZone = 'center';
+    this.tutorial = false; // wave-1 cue: ring + label on the best orb
+    this.tutorialDone = false; // the first detonation of the run ends it
+    this.tutorialOrb = null; // the orb the cue points at (it drifts)
     this.fx.clear();
     this.chain.blasts = [];
     this.chain.chainActive = false;
@@ -103,6 +106,16 @@ export class Game {
     this.bannerSub = `QUOTA ${this.quota} ORBS · ${this.charges} CHARGES`;
     this.bannerZone = 'pill'; // play is live at once: the pill, not the centre
     this.bannerTimer = 1.6;
+    // Wave 1 only, until the first detonation of the run: point at the
+    // best orb to click and say so. The cue dies the moment the player
+    // fires — a retry of wave 1 never shows it again.
+    if (n === 1 && !this.tutorialDone) {
+      this.tutorialOrb = this.field.densestPoint(CHAIN.playerRadius);
+      this.tutorial = this.tutorialOrb !== null;
+    } else {
+      this.tutorialOrb = null;
+      this.tutorial = false;
+    }
     this._status(`Wave ${n}: clear ${this.quota} orbs with ${this.charges} charges. Score ${this.score}.`);
   }
 
@@ -119,7 +132,13 @@ export class Game {
       return;
     }
     if (this.state !== 'play' || this.betweenTimer > 0) return;
-    this.chain.detonate(x, y, this);
+    if (this.chain.detonate(x, y, this)) {
+      // The first detonation of the run ends the wave-1 tutorial: the
+      // player has learned the one action the game needs.
+      this.tutorialDone = true;
+      this.tutorial = false;
+      this.tutorialOrb = null;
+    }
   }
 
   action(kind) {
